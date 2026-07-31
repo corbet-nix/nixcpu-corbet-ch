@@ -1,41 +1,21 @@
-# modules/nixcpu.nix
+# The CPU domain as declared facts: instruction-set family, the microarch level a host's kernel/
+# toolchain is built to require, physical-core/logical-thread topology (incl. P/E asymmetry), and
+# scheduler flavour. nixhost's Level-1 `resources.cpu` fact, split into its own repo the way
+# `nixstorage.disks` and `nixiam.posix` each own one Level-1 resource.
 #
-# The CPU domain: what a host's own processor actually IS, declared once, in the terms the rest of
-# the cross-host tooling genuinely needs -- instruction-set family, the microarchitecture LEVEL its own
-# kernel/toolchain is built to require, physical-core vs. logical-thread topology (including P/E
-# asymmetry), and which scheduler variant it runs. This is the `nixhost` namespace design's Level-1
-# `resources.cpu` fact, extracted to its own repo the same way `nixstorage.disks` and
-# `nixiam.posix` each own one Level-1 resource rather than nixhost declaring all of them
-# inline -- see this repo's own README for the exact shape a consumer (nixhost's own projection, a
-# cross-host audit) reads back defensively.
+# PURE DATA: no `pkgs`, no `systemd.services`, no packages. Nothing here reads `/proc/cpuinfo`,
+# verifies a declared fact against real silicon, builds/selects a kernel, or tunes a scheduler --
+# every option is a stated fact, exactly like `nixiam.posix`'s `identities.<name>.uid` is stated
+# rather than probed. That boundary is deliberate: it's what lets this module be imported by any
+# host regardless of size or OS (see the three-backend export in flake.nix) at zero cost. The
+# moment it grows a unit "just this once" that stops being true, permanently -- automation that
+# verifies or acts on this data (checking `microarch` against booted silicon, applying `scheduler`
+# via cmdline/sysctl) belongs in a module that already owns kernels/sysctls, and consumes this one,
+# never the reverse.
 #
-# THIS MODULE IS PURE DATA. Read that literally: no `pkgs` argument, no `systemd.services`, no
-# `environment.systemPackages` -- nothing here runs, builds a kernel, or tunes a scheduler. That is
-# a deliberate boundary, not an oversight, for the same two reasons nixiam's own
-# `modules/posix.nix` gives for itself:
-#
-#   1. This is meant to be imported by every host whose CPU facts matter to something else --
-#      including a memory-hardened 1 GB VPS with nothing to spare for a service it doesn't need,
-#      and including a host this module cannot assume is even running NixOS (see the three-backend
-#      export in flake.nix). A module that stays pure data costs an importer nothing.
-#   2. The moment this module grows a systemd unit "just this once" (a `/proc/cpuinfo` scraper that
-#      verifies the declaration, a scheduler-tuning oneshot), the boundary that makes reason (1)
-#      true is gone, permanently. If a future need genuinely wants automation OVER this data
-#      (verifying a declared `microarch` against the CPU actually booted on, applying a
-#      `scheduler` choice via a kernel cmdline or sysctl), that automation belongs in a module that
-#      already owns kernels or sysctls -- never here. Concretely: this module answers "what is this
-#      CPU"; a sibling module elsewhere answers "and therefore configure WHAT", and is the one thing
-#      allowed to consume this one, never the other way around.
-#
-# WHAT THIS REPO DOES NOT DO, STATED PLAINLY (the honest half of "what it is", not just what it
-# isn't): it does not read `/proc/cpuinfo`, does not verify a declared fact against the silicon it
-# is actually evaluated on, does not build or select a kernel package, and does not tune a
-# scheduler, set `sched_` sysctls, or write anything to `/sys/kernel/debug/sched/features`. Every
-# option below is an assertion of intent an operator states, exactly like `nixiam.posix`'s
-# `identities.<name>.uid` is stated rather than probed -- the assertions in this module check
-# those STATED facts for INTERNAL consistency (does the microarch level even make sense for the
-# named instruction-set family; do the numbers add up), never against ground truth this module has
-# no way to observe.
+# Assertions below check the STATED facts for INTERNAL consistency only (does the microarch level
+# make sense for the instruction-set family; do the numbers add up) -- never against ground truth
+# this module has no way to observe.
 { config, lib, ... }:
 
 with lib;

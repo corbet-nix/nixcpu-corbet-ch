@@ -1,12 +1,7 @@
 # A generic, P/E-asymmetric laptop -- exercises `coreTypes`, the case a symmetric desktop/server
-# part (see ../host) never needs. Shaped like a public hybrid-core SKU class
-# (P-cores + E-cores, one thread per core) because that asymmetry is the POINT of the
-# example -- but the counts below are chosen not to match any specific shipping part,
-# and no operator's real inventory appears in this repo.
-#
-# Modelled on the shape of a modern hybrid Intel design (Alder Lake onward), where a performance
-# core group and an efficiency core group coexist on one die and neither implements the same
-# thread-per-core count a symmetric AMD SMT design would.
+# part (see ../host) never needs. Modelled loosely on a hybrid Intel design (Alder Lake onward,
+# P-cores + E-cores, one thread per core); the counts don't match any specific shipping part and
+# no operator's real inventory appears in this repo.
 { ... }:
 {
   nixcpu.enable = true;
