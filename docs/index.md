@@ -56,7 +56,7 @@ string, not a closed enum, because — unlike the four-level psABI scheme above,
 specification several vendors co-author — scheduler variants are an open, fast-moving set of
 out-of-tree patches this repo has no business gate-keeping.
 
-## Why this is pure data — no `pkgs`, no kernel builds, no scheduler tuning
+## Facts remain pure; explicit capability backends realize packages
 
 See [`modules/nixcpu.nix`](../modules/nixcpu.nix)'s own header for the full argument — it mirrors
 nixiam's `posix.nix` deliberately, down to the two reasons the
@@ -67,7 +67,7 @@ moment it grows a `/proc/cpuinfo` scraper or a scheduler-tuning unit "just this 
 being true for every future importer, permanently.
 
 **Say plainly what this repo does not do, because the omission is the design, not an unfinished
-part of it:** `nixcpu` does not read `/proc/cpuinfo`. It does not verify a declared `microarch`
+part of it:** the base `nixcpu` facts module does not read `/proc/cpuinfo`. It does not verify a declared `microarch`
 against the CPU it happens to be evaluated on. It does not select or build a kernel package. It
 does not set a `sched_` sysctl or write to `/sys/kernel/debug/sched/features`. Every assertion this
 module carries checks *stated* facts for *internal* consistency — does `microarch` even make sense
@@ -75,6 +75,22 @@ given `arch`, do `coreTypes`' two groups sum to the totals — never against gro
 has no way to observe. Verifying a declaration against real hardware is a different job, for a
 different module, that reads `config.nixcpu.*` the same defensive way this whole nix* family reads
 across repo boundaries.
+
+The package layer is separate by design. `nixosModules.packages` and
+`systemManagerModules.packages` consume a declared `nixcpu.capabilities` set, whose entries all
+default off:
+
+- `microcode` selects exactly one Intel or AMD early-boot blob for bare-metal x86. NixOS realizes
+  it through `hardware.cpu.<vendor>.updateMicrocode`; the system-manager backend hands the native
+  package to nixarch, so mkinitcpio can embed it in the boot artifact.
+- `telemetry` selects `turbostat`, an observational tool. It changes no CPU policy.
+- `msr` selects `msr-tools` only after the host explicitly declares a usable MSR interface. It
+  never loads that interface or runs its write-capable command.
+
+This is deliberately not a generic VM toolset. A virtual machine's hypervisor owns microcode and
+physical power policy; a container shares the outer kernel. Provider allocation facts such as
+vCPUs, sustained fractions, credits, and CPU-platform guarantees stay in nixvps rather than being
+misrepresented as physical CPU topology here.
 
 ## The one assertion that has to force two fields a plain `||` would rather skip
 

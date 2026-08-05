@@ -1,5 +1,5 @@
 {
-  description = "The CPU domain: instruction-set family, the x86-64 microarchitecture level a host's own kernel/toolchain is built to require, physical-core/logical-thread topology (including P/E asymmetry), and scheduler flavour, declared once per host as nixhost's own Level-1 resources.cpu fact. Pure data -- no pkgs, no kernel builds, no scheduler tuning.";
+  description = "The CPU domain: declared CPU facts plus explicit microcode and diagnostics capabilities, realized through native NixOS and system-manager backends without CPU tuning.";
 
   inputs = {
     # checks-only: the module itself takes no `pkgs` and never references this input, so a
@@ -18,25 +18,33 @@
       pkgsFor = system: import nixpkgs { inherit system; };
     in
     {
-      # One file for all three backends: no `pkgs` argument, only options/assertions, so there is
-      # no backend-specific installer to write. `darwinModules` has no nix-darwin input or CI
-      # check here (would pull in a much larger closure for nothing darwin-specific), offered
-      # untested because nix-darwin's module system accepts the same bare options/assertions.
+      # One facts file for all three backends: no `pkgs` argument, only options/assertions. The
+      # capability backends below are deliberately separate real implementations, following the
+      # family contract: NixOS realizes microcode natively while system-manager publishes pacman
+      # names to nixarch. `darwinModules` remains facts-only.
       nixosModules.nixcpu = ./modules/nixcpu.nix;
       nixosModules.default = self.nixosModules.nixcpu;
+      nixosModules.packages = ./modules/packages/nixos.nix;
       systemManagerModules.nixcpu = ./modules/nixcpu.nix;
       systemManagerModules.default = self.systemManagerModules.nixcpu;
+      systemManagerModules.packages = ./modules/packages/system-manager.nix;
       darwinModules.nixcpu = ./modules/nixcpu.nix;
       darwinModules.default = self.darwinModules.nixcpu;
 
-      # Exposed directly so a consumer can inspect or validate it without evaluating a full config.
-      lib.catalogue = import ./lib/catalogue.nix { };
+      # Exposed directly so a consumer can inspect or validate these data sets without evaluating a
+      # full config. catalogue is CPU identity; packageCatalogue is the explicit capability superset.
+      lib = {
+        catalogue = import ./lib/catalogue.nix { };
+        packageCatalogue = import ./lib/package-catalogue.nix { };
+      };
 
       checks = forAllSystems (system:
         import ./checks {
           pkgs = pkgsFor system;
           inherit lib nixpkgs system;
           nixcpuModule = self.nixosModules.nixcpu;
+          nixcpuNixosPackagesModule = self.nixosModules.packages;
+          nixcpuSystemManagerPackagesModule = self.systemManagerModules.packages;
           systemManagerLib = system-manager.lib;
         });
 

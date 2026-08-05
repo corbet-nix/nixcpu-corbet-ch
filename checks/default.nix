@@ -24,8 +24,18 @@
 #      `aarch64-*` key at all.
 #   6. `microarch`'s type accepts only `lib.catalogue.microarchLevels`' own keys -- a value the
 #      catalogue does not define is a build failure by TYPE, before any assertion even runs.
-#   7. Both backends (NixOS, system-manager) agree on a valid declaration and on each failure mode.
-{ pkgs, lib, nixpkgs, system, nixcpuModule, systemManagerLib }:
+#   7. Explicit CPU capabilities resolve to the correct per-plane package contract: NixOS uses the
+#      native AMD/Intel microcode option, while system-manager publishes only pacman package names.
+#   8. Both facts backends (NixOS, system-manager) agree on a valid declaration and on each failure mode.
+{ pkgs
+, lib
+, nixpkgs
+, system
+, nixcpuModule
+, nixcpuNixosPackagesModule
+, nixcpuSystemManagerPackagesModule
+, systemManagerLib
+}:
 
 let
   catalogue = import ../lib/catalogue.nix { };
@@ -51,6 +61,23 @@ let
   # the whole system closure.
   nixosBuildFails = extraConfig:
     !(builtins.tryEval (builtins.seq (evalNixos extraConfig).system.build.toplevel true)).success;
+
+  evalNixosPackages = extraConfig:
+    (import (nixpkgs + "/nixos/lib/eval-config.nix") {
+      inherit system;
+      modules = [
+        nixcpuNixosPackagesModule
+        extraConfig
+        {
+          boot.loader.grub.enable = false;
+          fileSystems."/" = { device = "none"; fsType = "tmpfs"; };
+          system.stateVersion = "25.05";
+        }
+      ];
+    }).config;
+
+  nixosPackagesBuildFails = extraConfig:
+    !(builtins.tryEval (builtins.seq (evalNixosPackages extraConfig).system.build.toplevel true)).success;
 
   check = name: ok: detail: { inherit name ok detail; };
 
@@ -80,6 +107,34 @@ let
     nixcpu.threads = 8;
   };
 
+  intelCapabilities = lib.recursiveUpdate hybridBase {
+    nixcpu = {
+      vendor = "intel";
+      execution = "bare-metal";
+      msrAvailable = true;
+      capabilities = {
+        microcode.enable = true;
+        telemetry.enable = true;
+        msr.enable = true;
+      };
+    };
+  };
+
+  amdCapabilities = lib.recursiveUpdate symmetricBase {
+    nixcpu = {
+      vendor = "amd";
+      execution = "bare-metal";
+      msrAvailable = false;
+      capabilities = {
+        microcode.enable = true;
+        telemetry.enable = true;
+      };
+    };
+  };
+
+  nixosIntelCapabilities = evalNixosPackages intelCapabilities;
+  nixosAmdCapabilities = evalNixosPackages amdCapabilities;
+
   # ── system-manager backend -- proves modules/nixcpu.nix's "ONE FILE, EVERY BACKEND" claim ─────
   evalSm = extraConfig:
     (systemManagerLib.makeSystemConfig {
@@ -92,6 +147,31 @@ let
 
   smBuildFails = extraConfig:
     !(builtins.tryEval (builtins.seq (evalSm extraConfig) true)).success;
+
+  # The system-manager package backend has a deliberate option-value coupling to nixarch's native
+  # package reconciler. The public nixcpu flake does not take nixarch as an input, so this minimal
+  # option surface proves the contract without adding a forbidden flake dependency.
+  fakeNixarchModule = { lib, ... }: {
+    options.nixarch.packages.pacman = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+    };
+  };
+
+  evalSmPackages = extraConfig:
+    (systemManagerLib.makeSystemConfig {
+      modules = [
+        fakeNixarchModule
+        nixcpuSystemManagerPackagesModule
+        extraConfig
+        { nixpkgs.hostPlatform = system; }
+      ];
+    }).config;
+
+  smPackagesBuildFails = extraConfig:
+    !(builtins.tryEval (builtins.seq (evalSmPackages extraConfig) true)).success;
+
+  smIntelCapabilities = evalSmPackages intelCapabilities;
 
   # ── The shipped examples: three complete, self-contained stub hosts (their own fileSystems/
   # bootloader stubs) -- each evaluated on its own rather than merged into the fixtures above,
@@ -234,7 +314,59 @@ let
       (catalogue.schedulerFlavours.bore.knownFeatures == catalogue.schedulerFlavours.eevdf.knownFeatures)
       "a BORE kernel exposes the identical sched_features flag names as vanilla EEVDF -- see modules/nixcpu.nix's own `scheduler` option description")
 
-    # --- 6. backend parity: valid + every failure mode agree on both backends -------------------
+  ]
+  ++ lib.optionals (system == "x86_64-linux") [
+    # --- 7. package capabilities: backend-specific realization, never an implicit vendor install
+    (check "packages/nixos-intel-microcode-uses-native-option"
+      (nixosIntelCapabilities.hardware.cpu.intel.updateMicrocode
+        && !(nixosIntelCapabilities.hardware.cpu.amd.updateMicrocode or false)
+        && nixosIntelCapabilities.nixcpu.packages.bootMicrocode.archPackage == "intel-ucode"
+        && nixosIntelCapabilities.nixcpu.packages.bootMicrocode.vendor == "intel")
+      "Intel microcode must be selected exactly once and realized through hardware.cpu.intel.updateMicrocode")
+
+    (check "packages/nixos-amd-microcode-uses-native-option"
+      (nixosAmdCapabilities.hardware.cpu.amd.updateMicrocode
+        && !(nixosAmdCapabilities.hardware.cpu.intel.updateMicrocode or false)
+        && nixosAmdCapabilities.nixcpu.packages.bootMicrocode.archPackage == "amd-ucode"
+        && nixosAmdCapabilities.nixcpu.packages.bootMicrocode.vendor == "amd")
+      "AMD microcode must be selected exactly once and realized through hardware.cpu.amd.updateMicrocode")
+
+    (check "packages/diagnostics-resolve-through-nixpkgs"
+      (lib.all (name: lib.elem name nixosIntelCapabilities.nixcpu.packages.packageNames)
+        [ "linuxPackages.turbostat" "msr-tools" ])
+      "Intel telemetry/MSR capabilities must resolve turbostat and msr-tools through nixpkgs")
+
+    (check "packages/system-manager-publishes-the-same-arch-selection"
+      (lib.all (name: lib.elem name smIntelCapabilities.nixarch.packages.pacman)
+        [ "intel-ucode" "turbostat" "msr-tools" ])
+      "system-manager must publish the selected CPU packages to nixarch's pacman reconciler")
+
+    (check "packages/microcode-on-a-virtual-machine-fails-the-build"
+      (nixosPackagesBuildFails (lib.recursiveUpdate intelCapabilities {
+        nixcpu.execution = "virtual-machine";
+      }))
+      "a hypervisor owns virtual-machine microcode; a guest must not install a vendor blob")
+
+    (check "packages/telemetry-in-a-container-fails-the-build"
+      (nixosPackagesBuildFails (lib.recursiveUpdate intelCapabilities {
+        nixcpu = {
+          capabilities.microcode.enable = false;
+          capabilities.msr.enable = false;
+          execution = "container";
+        };
+      }))
+      "turbostat must not become a default container package")
+
+    (check "packages/msr-without-an-msr-interface-fails-on-both"
+      (
+        let bad = lib.recursiveUpdate intelCapabilities { nixcpu.msrAvailable = false; };
+        in nixosPackagesBuildFails bad && smPackagesBuildFails bad
+      )
+      "msr-tools must require an explicitly declared usable MSR interface on every backend")
+
+  ]
+  ++ [
+    # --- 8. facts backend parity: valid + every failure mode agree on both backends -------------
     (check "backend-parity/valid-symmetric-declaration-builds-on-both"
       (!(nixosBuildFails symmetricBase) && !(smBuildFails symmetricBase))
       "a valid symmetric declaration should never fail on either backend")

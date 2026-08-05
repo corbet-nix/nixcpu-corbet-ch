@@ -71,6 +71,53 @@ in
       '';
     };
 
+    vendor = mkOption {
+      type = types.nullOr (types.enum [ "amd" "intel" ]);
+      default = null;
+      example = "amd";
+      description = ''
+        CPU vendor when this host exposes a physical x86 CPU that one of nixcpu's vendor-specific
+        consumers must select for. `null` (the default) means either that no such selection is
+        needed or that this module deliberately does not claim a vendor: ARM, a virtual CPU whose
+        provider is free to change backing hardware, and a container that merely shares an outer
+        host's kernel are all valid examples.
+
+        This is a fact, never a runtime probe. A package backend may use it only when an explicitly
+        enabled capability needs vendor-specific software; it never installs an Intel or AMD stack
+        merely because this field is present.
+      '';
+    };
+
+    execution = mkOption {
+      type = types.nullOr (types.enum [ "bare-metal" "virtual-machine" "container" ]);
+      default = null;
+      example = "bare-metal";
+      description = ''
+        How this operating system reaches its CPU. `bare-metal` means it owns the boot path and may
+        explicitly opt into host microcode or physical-CPU diagnostics. `virtual-machine` means the
+        cloud or hypervisor owns microcode and physical power policy even if CPUID currently reports
+        an Intel or AMD vendor. `container` means the outer host owns the kernel and all CPU control
+        surfaces. `null` (the default) makes no execution claim and cannot enable any package
+        capability that would act on physical CPU state.
+
+        This intentionally does not model a cloud guest's capacity contract. vCPUs, sustained CPU
+        fractions, credits, and minimum-platform guarantees belong to nixvps: they are provider
+        allocation facts, not physical-core topology.
+      '';
+    };
+
+    msrAvailable = mkOption {
+      type = types.bool;
+      default = false;
+      example = true;
+      description = ''
+        Whether this operating system has a usable `/dev/cpu/*/msr` interface for its own CPU.
+        Defaults to `false`, the safe answer for guests and containers. A host may opt into the
+        `msr` diagnostic capability only after declaring this fact true; the capability never loads
+        a kernel module or writes an MSR by itself.
+      '';
+    };
+
     microarch = mkOption {
       type = types.nullOr (types.enum microarchNames);
       default = null;

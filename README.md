@@ -1,20 +1,20 @@
 # nixcpu
 
-**A CPU is not "16 cores" — it's instruction-set family, the microarchitecture level its own
-kernel is built to require, physical cores vs. logical threads, P/E-core asymmetry, and scheduler
-flavour. `nixcpu` declares all five, once per host, as data — not tuning.**
+**A CPU is not "16 cores" — it's instruction-set family, vendor, execution context, the
+microarchitecture level its own kernel is built to require, physical cores vs. logical threads,
+P/E-core asymmetry, and scheduler flavour. `nixcpu` declares those facts once per host, then
+resolves explicitly selected boot firmware and diagnostics through native backends — never tuning.**
 
 ## What nixcpu is
 
 The CPU domain: `nixhost`'s Level-1 `resources.cpu` fact, extracted to its own repo the same way
 [`nixstorage`](https://github.com/julian-corbet/nixstorage-corbet-ch)'s `disks` and
-[`nixiam`](https://github.com/julian-corbet/nixiam-corbet-ch)'s `posix` each own one
-corner of that design rather than `nixhost` declaring everything inline. One NixOS/system-manager/
-nix-darwin module (`nixcpu.* = { ... }`) that is **pure data** — no `pkgs` argument, no
-`systemd.services`, no kernel build, no scheduler tuning — plus a catalogue of x86-64
-microarchitecture levels shipped as plain facts, the same shape
-[`nixfs`](https://github.com/julian-corbet/nixfs-corbet-ch)'s own `lib/catalogue.nix` uses for
-filesystem tooling.
+[`nixiam`](https://github.com/julian-corbet/nixiam-corbet-ch)'s `posix` each own one corner of that
+design rather than `nixhost` declaring everything inline. The base NixOS/system-manager/nix-darwin
+module (`nixcpu.* = { ... }`) remains **pure data** — no `pkgs` argument, no
+`systemd.services`, no kernel build, no scheduler tuning. Separate NixOS and system-manager
+package backends consume an explicit capability selection: NixOS uses its native microcode option;
+system-manager publishes native pacman package names to nixarch.
 
 See [`docs/index.md`](docs/index.md) for the full design walkthrough — in particular, the real,
 current failure this exists to close (a kernel package name encoding a boot-fatal CPU requirement
@@ -44,6 +44,9 @@ group are two different resources sharing one socket, not the same core at two s
 nixcpu = {
   enable = true;
   arch = "x86_64";                     # x86_64 | aarch64 -- no default
+  vendor = "intel";                    # amd | intel | null -- no auto-detection
+  execution = "bare-metal";            # bare-metal | virtual-machine | container
+  msrAvailable = true;                  # required only before enabling the MSR capability
   microarch = "x86_64-v3";              # nullOr, restricted to lib.catalogue.microarchLevels' keys
   cores = 12;                           # physical cores -- no default
   threads = 24;                         # logical threads, always >= cores -- no default
@@ -100,6 +103,30 @@ variants are a fast-moving out-of-tree set this repo has no business gate-keepin
 Every assertion is proven in both directions in `checks/default.nix` — it fires on the violation
 and stays silent on everything that isn't one.
 
+## Explicit capabilities and package selection
+
+The vendor and execution facts do **not** install anything. Each capability defaults off and must
+be named by the host that needs it:
+
+```nix
+nixcpu.capabilities = {
+  microcode.enable = true; # bare-metal x86 only; exactly one Intel or AMD blob
+  telemetry.enable = true; # turbostat, read-only observation
+  msr.enable = true;       # msr-tools, only when /dev/cpu/*/msr is declared usable
+};
+```
+
+`nixcpu.lib.packageCatalogue` contains the Intel, AMD, and neutral superset. A concrete host
+receives only its selected closure: an Intel bare-metal host gets `intel-ucode`, an AMD
+bare-metal host gets `amd-ucode`, and neither a VM nor a container receives guest microcode,
+`turbostat`, or `msr-tools` by default. The NixOS backend realizes microcode through
+`hardware.cpu.<vendor>.updateMicrocode`; the system-manager backend supplies the selected native
+package to nixarch, where mkinitcpio's `microcode` hook embeds it into the UKI/initramfs.
+
+NixBoot consumes the system-manager backend's read-only
+`nixcpu.packages.bootMicrocode.archPackage` output. A host therefore states its CPU vendor once;
+it never repeats an Intel/AMD package name in its boot declaration.
+
 ## What this repo does NOT do
 
 Stated plainly, because the omission is the design:
@@ -111,16 +138,24 @@ Stated plainly, because the omission is the design:
 - It does **not** tune a scheduler, set a `sched_` sysctl, or write to
   `/sys/kernel/debug/sched/features`. `scheduler` is a declared fact about what already runs, never
   a knob that changes it.
+- It does **not** tune an EPP/governor, enable turbo, load the `msr` kernel module, or invoke
+  `wrmsr`. Those are power-policy or explicit operator actions, not package selection.
+- It does **not** model cloud capacity as physical topology. vCPUs, sustained CPU fractions,
+  credits, and provider CPU-platform guarantees belong to nixvps. A cloud guest may report Intel
+  today and AMD tomorrow without making either vendor's microcode a guest package.
 
 Every option here is an assertion of *intent* an operator states, checked for *internal*
 consistency only — never against ground truth this module has no way to observe.
 
-## Two backends, one file — a third offered, unproven
+## Facts everywhere; package backends where they are real
 
-`nixosModules.default` and `systemManagerModules.default` point at the exact same file, unchanged,
+`nixosModules.default` and `systemManagerModules.default` point at the exact same facts file,
 proven identical in `checks/default.nix`'s backend-parity tests. `darwinModules.default` points at
 the same file too, on the identical reasoning (no `pkgs`, no `systemd`, nothing NixOS-specific) —
-but is not yet backed by a real `nix-darwin` evaluation in CI. See
+but is not yet backed by a real `nix-darwin` evaluation in CI. `nixosModules.packages` and
+`systemManagerModules.packages` are deliberately separate real implementations, because the
+correct NixOS realization of microcode is a native option while the correct foreign-host
+realization is a pacman package. See
 [`experiments/001`](experiments/README.md#001--is-darwinmodulesnixcpu-actually-usable-or-just-a-plausible-looking-alias)
 for exactly what's unproven and why the alias is offered anyway.
 
@@ -134,14 +169,17 @@ for exactly what's unproven and why the alias is offered anyway.
     nixosConfigurations.example-host = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
-        nixcpu.nixosModules.default
+        nixcpu.nixosModules.packages
         {
           nixcpu = {
             enable = true;
             arch = "x86_64";
+            vendor = "amd";
+            execution = "bare-metal";
             microarch = "x86_64-v3";
             cores = 12;
             threads = 24;
+            capabilities.microcode.enable = true;
           };
         }
       ];
@@ -163,9 +201,11 @@ levels."x86_64-v3".requiredFeatures  # [ "avx" "avx2" "bmi1" "bmi2" "f16c" "fma"
 
 | Path | Purpose |
 |---|---|
-| `flake.nix` | Flake entry point: `nixosModules.default` / `systemManagerModules.default` / `darwinModules.default` (the same file, every backend), and `lib.catalogue`. |
+| `flake.nix` | Flake entry point: shared facts modules plus explicit NixOS/system-manager package backends, and public catalogues. |
 | `modules/nixcpu.nix` | The module: the `arch`/`microarch`/`cores`/`threads`/`coreTypes`/`scheduler` option surface and the consistency assertions. Pure data — see its own header. |
+| `modules/packages/` | Shared capability selection plus separate NixOS and system-manager realizers. |
 | `lib/catalogue.nix` | The x86-64 microarchitecture-level catalogue and the scheduler-flavour reference data. |
+| `lib/package-catalogue.nix` | Vendor and neutral CPU package superset, resolved per host and plane. |
 | `examples/host` | A generic, symmetric-topology example (the common AMD-desktop/server case). |
 | `examples/hybrid-laptop` | A generic P/E-asymmetric example, exercising `coreTypes`. |
 | `examples/aarch64-host` | A generic aarch64 example with no `microarch` at all. |
