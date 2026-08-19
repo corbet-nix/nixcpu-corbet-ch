@@ -13,7 +13,21 @@
   outputs = { self, nixpkgs, system-manager }:
     let
       lib = nixpkgs.lib;
-      supportedSystems = [ "x86_64-linux" "aarch64-linux" ];
+      # ONLY THE SYSTEM THESE CHECKS CAN GENUINELY BE BUILT ON, which is the narrower claim and the
+      # honest one. Every check below is a real derivation, and an aarch64-linux derivation cannot
+      # be built by an x86_64 runner, so declaring aarch64 bought no coverage whatsoever: a bare
+      # `nix flake check` answered with "The check omitted these incompatible systems:
+      # aarch64-linux" and exited 0, and CI reported green having evaluated half of what this flake
+      # claimed.
+      #
+      # Keeping aarch64 and dropping `--all-systems` is the worse trade and the one this family
+      # refuses. Narrow the claim, keep the check strict -- see .github/workflows/ci.yml.
+      #
+      # Nothing else narrows. The modules take no `pkgs` and are plain options and assertions,
+      # available to a consumer on any system, and `arch = "aarch64"` remains a perfectly valid
+      # declared CPU fact -- that is data about the host being described, not a platform this flake
+      # has to be evaluated on. Only `checks` and `formatter` were ever system-scoped here.
+      supportedSystems = [ "x86_64-linux" ];
       forAllSystems = lib.genAttrs supportedSystems;
       pkgsFor = system: import nixpkgs { inherit system; };
     in
