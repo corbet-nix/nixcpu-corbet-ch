@@ -1,9 +1,7 @@
 name: ci
 
+# Manual fallback; trusted verification runs through Crow (see ci/README.md).
 on:
-  push:
-    branches: [ main ]
-  pull_request:
   workflow_dispatch:
 
 jobs:
