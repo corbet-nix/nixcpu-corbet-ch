@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # CPU package catalogue: a capability says WHAT a host needs, while each backend resolves the
 # appropriate package or native NixOS option. This is deliberately separate from catalogue.nix's
 # hardware facts so importing `nixcpu.nixosModules.nixcpu` remains pure data at zero package cost.

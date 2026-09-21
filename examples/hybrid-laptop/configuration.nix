@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # A generic, P/E-asymmetric laptop -- exercises `coreTypes`, the case a symmetric desktop/server
 # part (see ../host) never needs. Modelled loosely on a hybrid Intel design (Alder Lake onward,
 # P-cores + E-cores, one thread per core); the counts don't match any specific shipping part and

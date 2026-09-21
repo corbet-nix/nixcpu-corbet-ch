@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # The CPU domain as declared facts: instruction-set family, the microarch level a host's kernel/
 # toolchain is built to require, physical-core/logical-thread topology (incl. P/E asymmetry), and
 # scheduler flavour. nixhost's Level-1 `resources.cpu` fact, split into its own repo the way

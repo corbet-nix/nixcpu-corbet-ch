@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # Shared capability selection for nixcpu's package backends. This layer still has no `pkgs`
 # argument and installs nothing: NixOS and system-manager each consume its read-only result in
 # their own implementation. That keeps CPU identity separate from package realization while

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # A generic aarch64 host -- proves the ONE thing a non-x86_64 machine must never carry: a
 # `microarch` value. No operator's real inventory appears here; the numbers are illustrative, modelled loosely
 # on the shape of an Apple Silicon Mac (nix-darwin) or an ARM VPS, neither of which this catalogue's

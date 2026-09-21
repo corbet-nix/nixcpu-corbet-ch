@@ -8,8 +8,8 @@ resolves explicitly selected boot firmware and diagnostics through native backen
 ## What nixcpu is
 
 The CPU domain: `nixhost`'s Level-1 `resources.cpu` fact, extracted to its own repo the same way
-[`nixstorage`](https://github.com/julian-corbet/nixstorage-corbet-ch)'s `disks` and
-[`nixiam`](https://github.com/julian-corbet/nixiam-corbet-ch)'s `posix` each own one corner of that
+[`nixstorage`](https://github.com/corbet-nix/nixstorage-corbet-ch)'s `disks` and
+[`nixiam`](https://github.com/corbet-nix/nixiam-corbet-ch)'s `posix` each own one corner of that
 design rather than `nixhost` declaring everything inline. The base NixOS/system-manager/nix-darwin
 module (`nixcpu.* = { ... }`) remains **pure data** — no `pkgs` argument, no
 `systemd.services`, no kernel build, no scheduler tuning. Separate NixOS and system-manager
@@ -163,7 +163,7 @@ for exactly what's unproven and why the alias is offered anyway.
 
 ```nix
 {
-  inputs.nixcpu.url = "github:julian-corbet/nixcpu-corbet-ch";
+  inputs.nixcpu.url = "github:corbet-nix/nixcpu-corbet-ch";
 
   outputs = { self, nixpkgs, nixcpu, ... }: {
     nixosConfigurations.example-host = nixpkgs.lib.nixosSystem {
@@ -217,14 +217,14 @@ levels."x86_64-v3".requiredFeatures  # [ "avx" "avx2" "bmi1" "bmi2" "f16c" "fma"
 ## Related projects
 
 Part of the same small, independently-usable NixOS module family:
-[nixiam](https://github.com/julian-corbet/nixiam-corbet-ch) (the pure-data, no-`pkgs` boundary this
+[nixiam](https://github.com/corbet-nix/nixiam-corbet-ch) (the pure-data, no-`pkgs` boundary this
 repo's own `modules/nixcpu.nix` copies deliberately, down to the two reasons in its header for why
 that boundary is load-bearing), and
-[nixfs](https://github.com/julian-corbet/nixfs-corbet-ch) (the `lib/catalogue.nix` "facts as data"
+[nixfs](https://github.com/corbet-nix/nixfs-corbet-ch) (the `lib/catalogue.nix` "facts as data"
 shape this repo's own catalogue follows). `nixcpu` has no dependency on any of them, or on the
 `nixhost` namespace design it slots into as a Level-1 resource — it is a leaf domain, read
 defensively by whatever composes it, never the other way around.
 
-## License
+## Licence
 
-[MIT License](LICENSE) &copy; 2026 Julian Corbet
+Outbound licence is `MIT OR Apache-2.0`. See `LICENSE-MIT` and `LICENSE-APACHE`; every source file carries `SPDX-License-Identifier: MIT OR Apache-2.0`.

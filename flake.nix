@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 {
   description = "The CPU domain: declared CPU facts plus explicit microcode and diagnostics capabilities, realized through native NixOS and system-manager backends without CPU tuning.";
 

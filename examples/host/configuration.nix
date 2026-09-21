@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # A generic, symmetric-topology host -- used by the `example/modules-evaluate` check.
 #
 # Not a real operator's inventory -- see the repo README for why a public schema ships an invented

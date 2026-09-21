@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # The x86-64 microarchitecture-level catalogue: what each level REQUIRES of the silicon as CPU
 # feature flags, plus which real chips reach it -- public vendor/psABI documentation (the same
 # four-level scheme the x86-64 psABI supplement, Debian, Red Hat, and glibc's ld.so hwcaps

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # Resolve the portable CPU package-entry shape into platform-native package names. Entries carry
 # both names independently because a NixOS-native option can replace a package entirely on one
 # plane (microcode is the current example).
