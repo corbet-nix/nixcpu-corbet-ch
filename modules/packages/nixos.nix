@@ -2,7 +2,12 @@
 # NixOS realization of nixcpu capabilities. Microcode is deliberately a native NixOS option,
 # because that is what places it in the early boot path; the remaining entries are ordinary
 # diagnostic packages. Power policy remains nixpower's concern.
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.nixcpu;
   selected = cfg.packages;

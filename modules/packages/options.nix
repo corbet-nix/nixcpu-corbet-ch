@@ -13,25 +13,27 @@ let
   enabledCapabilities = lib.filter (name: cfg.capabilities.${name}.enable) capabilityNames;
   anyCapabilityEnabled = enabledCapabilities != [ ];
 
-  withIdentity = entry: entry // {
-    name = if (entry.arch or null) != null then entry.arch else entry.nixpkgs;
-  };
+  withIdentity =
+    entry:
+    entry
+    // {
+      name = if (entry.arch or null) != null then entry.arch else entry.nixpkgs;
+    };
 
-  neutralEntries = capability:
-    map withIdentity (catalogue.${capability}.neutral.packages or [ ]);
+  neutralEntries = capability: map withIdentity (catalogue.${capability}.neutral.packages or [ ]);
 
   microcodeEntry =
-    if cfg.capabilities.microcode.enable && cfg.vendor != null
-    then withIdentity catalogue.microcode.vendors.${cfg.vendor}.package
-    else null;
+    if cfg.capabilities.microcode.enable && cfg.vendor != null then
+      withIdentity catalogue.microcode.vendors.${cfg.vendor}.package
+    else
+      null;
 
   selectedEntries = lib.unique (
     lib.concatMap neutralEntries (lib.filter (name: name != "microcode") enabledCapabilities)
     ++ lib.optional (microcodeEntry != null) microcodeEntry
   );
 
-  selectedMicrocodePackage =
-    if microcodeEntry == null then null else microcodeEntry.arch;
+  selectedMicrocodePackage = if microcodeEntry == null then null else microcodeEntry.arch;
 in
 {
   options.nixcpu = {
@@ -86,7 +88,12 @@ in
         };
 
         vendor = lib.mkOption {
-          type = lib.types.nullOr (lib.types.enum [ "amd" "intel" ]);
+          type = lib.types.nullOr (
+            lib.types.enum [
+              "amd"
+              "intel"
+            ]
+          );
           readOnly = true;
           description = "Vendor selected for early boot microcode, or null when none is selected.";
         };
@@ -148,6 +155,7 @@ in
     nixcpu.packages.packageNames = resolve.packageNames selectedEntries;
     nixcpu.packages.archPackages = resolve.archPackages selectedEntries;
     nixcpu.packages.bootMicrocode.archPackage = selectedMicrocodePackage;
-    nixcpu.packages.bootMicrocode.vendor = if selectedMicrocodePackage == null then null else cfg.vendor;
+    nixcpu.packages.bootMicrocode.vendor =
+      if selectedMicrocodePackage == null then null else cfg.vendor;
   };
 }

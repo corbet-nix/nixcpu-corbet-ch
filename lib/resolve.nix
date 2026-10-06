@@ -4,11 +4,9 @@
 # plane (microcode is the current example).
 { lib }:
 let
-  present = field: entries:
-    lib.filter (entry: (entry.${field} or null) != null) entries;
+  present = field: entries: lib.filter (entry: (entry.${field} or null) != null) entries;
 
-  names = field: entries:
-    lib.unique (map (entry: entry.${field}) (present field entries));
+  names = field: entries: lib.unique (map (entry: entry.${field}) (present field entries));
 in
 {
   packageNames = entries: names "nixpkgs" entries;

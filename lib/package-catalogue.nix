@@ -16,8 +16,14 @@
       the initrd during a normal reboot.
     '';
     vendors = {
-      amd.package = { arch = "amd-ucode"; nixpkgs = null; };
-      intel.package = { arch = "intel-ucode"; nixpkgs = null; };
+      amd.package = {
+        arch = "amd-ucode";
+        nixpkgs = null;
+      };
+      intel.package = {
+        arch = "intel-ucode";
+        nixpkgs = null;
+      };
     };
   };
 
@@ -28,7 +34,10 @@
       hardware state.
     '';
     neutral.packages = [
-      { arch = "turbostat"; nixpkgs = "linuxPackages.turbostat"; }
+      {
+        arch = "turbostat";
+        nixpkgs = "linuxPackages.turbostat";
+      }
     ];
   };
 
@@ -39,7 +48,10 @@
       but no module here invokes it or loads the msr kernel module.
     '';
     neutral.packages = [
-      { arch = "msr-tools"; nixpkgs = "msr-tools"; }
+      {
+        arch = "msr-tools";
+        nixpkgs = "msr-tools";
+      }
     ];
   };
 }

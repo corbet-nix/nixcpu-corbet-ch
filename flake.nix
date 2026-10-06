@@ -11,7 +11,12 @@
     system-manager.inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { self, nixpkgs, system-manager }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      system-manager,
+    }:
     let
       lib = nixpkgs.lib;
       # ONLY THE SYSTEM THESE CHECKS CAN GENUINELY BE BUILT ON, which is the narrower claim and the
@@ -53,7 +58,8 @@
         packageCatalogue = import ./lib/package-catalogue.nix { };
       };
 
-      checks = forAllSystems (system:
+      checks = forAllSystems (
+        system:
         import ./checks {
           pkgs = pkgsFor system;
           inherit lib nixpkgs system;
@@ -61,8 +67,9 @@
           nixcpuNixosPackagesModule = self.nixosModules.packages;
           nixcpuSystemManagerPackagesModule = self.systemManagerModules.packages;
           systemManagerLib = system-manager.lib;
-        });
+        }
+      );
 
-      formatter = forAllSystems (system: (pkgsFor system).nixpkgs-fmt);
+      formatter = forAllSystems (system: (pkgsFor system).nixfmt-rfc-style);
     };
 }

@@ -11,8 +11,14 @@
   nixcpu.cores = 8;
   nixcpu.threads = 8;
   nixcpu.coreTypes = {
-    performance = { cores = 4; threadsPerCore = 1; };
-    efficiency = { cores = 4; threadsPerCore = 1; };
+    performance = {
+      cores = 4;
+      threadsPerCore = 1;
+    };
+    efficiency = {
+      cores = 4;
+      threadsPerCore = 1;
+    };
   };
   # No `scheduler` declared -- left at its `null` default, a legitimate "not stated" rather than a
   # guess.

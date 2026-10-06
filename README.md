@@ -163,7 +163,7 @@ for exactly what's unproven and why the alias is offered anyway.
 
 ```nix
 {
-  inputs.nixcpu.url = "github:corbet-nix/nixcpu-corbet-ch";
+  inputs.nixcpu.url = "git+https://git.corbet.ch/corbet-nix/nixcpu-corbet-ch.git?allRefs=1";
 
   outputs = { self, nixpkgs, nixcpu, ... }: {
     nixosConfigurations.example-host = nixpkgs.lib.nixosSystem {
@@ -196,6 +196,27 @@ let
 in
 levels."x86_64-v3".requiredFeatures  # [ "avx" "avx2" "bmi1" "bmi2" "f16c" "fma" "lzcnt" "movbe" "osxsave" ]
 ```
+
+## Outputs
+
+| Plane | Output | Contents |
+|---|---|---|
+| NixOS | `nixosModules.nixcpu` / `nixosModules.default` | Shared facts module (`arch`/`microarch`/`cores`/`threads`/`coreTypes`/`scheduler` plus assertions; pure data, no `pkgs`) |
+| NixOS | `nixosModules.packages` | Capability backend: microcode via the native `hardware.cpu.<vendor>.updateMicrocode` option, diagnostics via nixpkgs |
+| system-manager (Arch) | `systemManagerModules.nixcpu` / `systemManagerModules.default` | The same facts file, unchanged (backend parity is checked) |
+| system-manager (Arch) | `systemManagerModules.packages` | Capability backend: selected pacman package names published to nixarch (e.g. `intel-ucode`, `turbostat`, `msr-tools`) |
+| nix-darwin | `darwinModules.nixcpu` / `darwinModules.default` | Facts-only alias of the same file; not backed by a real `nix-darwin` evaluation in CI (see `experiments/001`) |
+| any | `lib.catalogue` / `lib.packageCatalogue` | The x86-64 microarch-level catalogue plus scheduler reference data; the Intel/AMD/neutral package superset |
+| CI (`x86_64-linux` only) | `checks` | `eval-tests`: every assertion proven in both directions, catalogue facts, all three examples, NixOS/system-manager backend parity |
+| any | `formatter` | `nixfmt-rfc-style` |
+
+## Status
+
+Evaluation coverage: `nix flake check --no-build` passes on `x86_64-linux`
+(39 eval assertions forced at evaluation; builds skipped — the only system
+the checks claim). Not yet proven: full `nix flake check` with builds, Infra
+consumer evaluation, and a real `nix-darwin` evaluation behind
+`darwinModules` (see `experiments/001`).
 
 ## Repository layout
 

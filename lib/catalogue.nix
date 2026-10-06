@@ -14,11 +14,20 @@
 #
 # x86_64 only: no `aarch64-vN` entry. ARM's own `armv8.0-a`..`armv8.6-a` profiles are a different
 # spec with different version semantics, and no host here runs one to validate an entry against.
-{}:
+{ }:
 {
   microarchLevels = {
     "x86_64-v1" = {
-      requiredFeatures = [ "cmov" "cx8" "fpu" "fxsr" "mmx" "syscall" "sse" "sse2" ];
+      requiredFeatures = [
+        "cmov"
+        "cx8"
+        "fpu"
+        "fxsr"
+        "mmx"
+        "syscall"
+        "sse"
+        "sse2"
+      ];
       gccMarch = "x86-64";
       representativeSilicon = ''
         The original AMD64/Intel 64 baseline (AMD K8, Intel Prescott -- 2003 onward). Every 64-bit
@@ -27,7 +36,15 @@
     };
 
     "x86_64-v2" = {
-      requiredFeatures = [ "cx16" "lahf_lm" "popcnt" "sse3" "sse4_1" "sse4_2" "ssse3" ];
+      requiredFeatures = [
+        "cx16"
+        "lahf_lm"
+        "popcnt"
+        "sse3"
+        "sse4_1"
+        "sse4_2"
+        "ssse3"
+      ];
       gccMarch = "x86-64-v2";
       representativeSilicon = ''
         Intel Nehalem (2008) onward, AMD Jaguar (2013) / Bulldozer (2011) onward.
@@ -35,7 +52,17 @@
     };
 
     "x86_64-v3" = {
-      requiredFeatures = [ "avx" "avx2" "bmi1" "bmi2" "f16c" "fma" "lzcnt" "movbe" "osxsave" ];
+      requiredFeatures = [
+        "avx"
+        "avx2"
+        "bmi1"
+        "bmi2"
+        "f16c"
+        "fma"
+        "lzcnt"
+        "movbe"
+        "osxsave"
+      ];
       gccMarch = "x86-64-v3";
       representativeSilicon = ''
         Intel Haswell (2013) onward, AMD Excavator (2015) / Zen (2017) onward. Every AMD Zen
@@ -47,7 +74,13 @@
     };
 
     "x86_64-v4" = {
-      requiredFeatures = [ "avx512f" "avx512bw" "avx512cd" "avx512dq" "avx512vl" ];
+      requiredFeatures = [
+        "avx512f"
+        "avx512bw"
+        "avx512cd"
+        "avx512dq"
+        "avx512vl"
+      ];
       gccMarch = "x86-64-v4";
       representativeSilicon = ''
         Intel Skylake-X (2017) / Ice Lake (2019) onward, AMD Zen 4 (2022) onward -- the first AMD
@@ -61,7 +94,11 @@
   schedulerFlavours = {
     eevdf = {
       summary = "Earliest Eligible Virtual Deadline First -- CFS's replacement, mainline default since Linux 6.6.";
-      knownFeatures = [ "PLACE_LAG" "RUN_TO_PARITY" "PREFER_LATENCY" ];
+      knownFeatures = [
+        "PLACE_LAG"
+        "RUN_TO_PARITY"
+        "PREFER_LATENCY"
+      ];
     };
 
     bore = {
@@ -72,7 +109,11 @@
         BORE kernel still exposes EEVDF's own sched_features flags underneath the re-biased
         accounting, which is exactly why `knownFeatures` below is identical to eevdf's.
       '';
-      knownFeatures = [ "PLACE_LAG" "RUN_TO_PARITY" "PREFER_LATENCY" ];
+      knownFeatures = [
+        "PLACE_LAG"
+        "RUN_TO_PARITY"
+        "PREFER_LATENCY"
+      ];
     };
   };
 }

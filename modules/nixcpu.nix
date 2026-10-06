@@ -27,27 +27,29 @@ let
   catalogue = import ../lib/catalogue.nix { };
   microarchNames = attrNames catalogue.microarchLevels;
 
-  coreGroupSubmodule = groupLabel: types.submodule {
-    options = {
-      cores = mkOption {
-        type = types.ints.positive;
-        description = "Physical cores in this host's ${groupLabel} group.";
-      };
-      threadsPerCore = mkOption {
-        type = types.ints.positive;
-        example = 1;
-        description = ''
-          Logical threads PER CORE in this host's ${groupLabel} group -- 2 for a conventional
-          SMT/hyperthreaded core, 1 for a core with no SMT at all. Intel's own Lunar Lake generation
-          drops hyperthreading on BOTH its P-cores and E-cores, so a hybrid host built on it has
-          `threadsPerCore = 1` in every group -- the asymmetry there is in `cores` and clock/IPC
-          characteristics the silicon vendor documents, never in per-core thread count. Getting this
-          field wrong under-or-overstates exactly the number `nixcpu.threads` is supposed to total
-          against, silently, in the one field a consumer would otherwise trust without question.
-        '';
+  coreGroupSubmodule =
+    groupLabel:
+    types.submodule {
+      options = {
+        cores = mkOption {
+          type = types.ints.positive;
+          description = "Physical cores in this host's ${groupLabel} group.";
+        };
+        threadsPerCore = mkOption {
+          type = types.ints.positive;
+          example = 1;
+          description = ''
+            Logical threads PER CORE in this host's ${groupLabel} group -- 2 for a conventional
+            SMT/hyperthreaded core, 1 for a core with no SMT at all. Intel's own Lunar Lake generation
+            drops hyperthreading on BOTH its P-cores and E-cores, so a hybrid host built on it has
+            `threadsPerCore = 1` in every group -- the asymmetry there is in `cores` and clock/IPC
+            characteristics the silicon vendor documents, never in per-core thread count. Getting this
+            field wrong under-or-overstates exactly the number `nixcpu.threads` is supposed to total
+            against, silently, in the one field a consumer would otherwise trust without question.
+          '';
+        };
       };
     };
-  };
 in
 {
   options.nixcpu = {
@@ -58,7 +60,10 @@ in
     '';
 
     arch = mkOption {
-      type = types.enum [ "x86_64" "aarch64" ];
+      type = types.enum [
+        "x86_64"
+        "aarch64"
+      ];
       example = "x86_64";
       description = ''
         Which instruction-set family this host's CPU actually is. No default: an aarch64 machine
@@ -73,7 +78,12 @@ in
     };
 
     vendor = mkOption {
-      type = types.nullOr (types.enum [ "amd" "intel" ]);
+      type = types.nullOr (
+        types.enum [
+          "amd"
+          "intel"
+        ]
+      );
       default = null;
       example = "amd";
       description = ''
@@ -90,7 +100,13 @@ in
     };
 
     execution = mkOption {
-      type = types.nullOr (types.enum [ "bare-metal" "virtual-machine" "container" ]);
+      type = types.nullOr (
+        types.enum [
+          "bare-metal"
+          "virtual-machine"
+          "container"
+        ]
+      );
       default = null;
       example = "bare-metal";
       description = ''
@@ -183,18 +199,20 @@ in
     };
 
     coreTypes = mkOption {
-      type = types.nullOr (types.submodule {
-        options = {
-          performance = mkOption {
-            type = coreGroupSubmodule "performance";
-            description = "The high-throughput core group (Intel's \"P-cores\").";
+      type = types.nullOr (
+        types.submodule {
+          options = {
+            performance = mkOption {
+              type = coreGroupSubmodule "performance";
+              description = "The high-throughput core group (Intel's \"P-cores\").";
+            };
+            efficiency = mkOption {
+              type = coreGroupSubmodule "efficiency";
+              description = "The low-power core group (Intel's \"E-cores\").";
+            };
           };
-          efficiency = mkOption {
-            type = coreGroupSubmodule "efficiency";
-            description = "The low-power core group (Intel's \"E-cores\").";
-          };
-        };
-      });
+        }
+      );
       default = null;
       example = literalExpression ''
         {
@@ -269,7 +287,9 @@ in
       # unset `arch` (no default) and an out-of-catalogue `microarch` both surface here regardless
       # of which branch the comparison itself would have taken.
       {
-        assertion = builtins.seq cfg.arch (builtins.seq cfg.microarch (cfg.arch == "x86_64" || cfg.microarch == null));
+        assertion = builtins.seq cfg.arch (
+          builtins.seq cfg.microarch (cfg.arch == "x86_64" || cfg.microarch == null)
+        );
         message = ''
           nixcpu.microarch = "${if cfg.microarch == null then "null" else cfg.microarch}" names an
           x86-64 psABI level, but nixcpu.arch = "${cfg.arch}". An x86_64 microarchitecture level on
@@ -310,12 +330,16 @@ in
       {
         assertion =
           (cfg.coreTypes.performance.cores * cfg.coreTypes.performance.threadsPerCore)
-            + (cfg.coreTypes.efficiency.cores * cfg.coreTypes.efficiency.threadsPerCore)
-            == cfg.threads;
+          + (cfg.coreTypes.efficiency.cores * cfg.coreTypes.efficiency.threadsPerCore) == cfg.threads;
         message = ''
           nixcpu.coreTypes: (performance.cores * performance.threadsPerCore) +
           (efficiency.cores * efficiency.threadsPerCore) =
-          ${toString ((cfg.coreTypes.performance.cores * cfg.coreTypes.performance.threadsPerCore) + (cfg.coreTypes.efficiency.cores * cfg.coreTypes.efficiency.threadsPerCore))},
+          ${
+            toString (
+              (cfg.coreTypes.performance.cores * cfg.coreTypes.performance.threadsPerCore)
+              + (cfg.coreTypes.efficiency.cores * cfg.coreTypes.efficiency.threadsPerCore)
+            )
+          },
           which does not equal nixcpu.threads (${toString cfg.threads}). Every logical thread this
           host schedules onto has to come from one of the two declared groups -- a mismatch here is
           exactly as real a drift as the `cores` sum above, one field over.
