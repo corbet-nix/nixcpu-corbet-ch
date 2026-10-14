@@ -48,6 +48,7 @@ nixcpu = {
   execution = "bare-metal";            # bare-metal | virtual-machine | container
   msrAvailable = true;                  # required only before enabling the MSR capability
   microarch = "x86_64-v3";              # nullOr, restricted to lib.catalogue.microarchLevels' keys
+  features = null;                      # nullOr (listOf str): recorded /proc/cpuinfo flags, see below
   cores = 12;                           # physical cores -- no default
   threads = 24;                         # logical threads, always >= cores -- no default
   scheduler = null;                     # nullOr str -- open-ended, see docs/index.md for why.
@@ -79,6 +80,12 @@ plain data — what each level requires, and which real chips reach it:
 | `x86_64-v2` | `popcnt`, `sse4_2`, `cx16` | Intel Nehalem (2008)+, AMD Jaguar/Bulldozer (2011)+ |
 | `x86_64-v3` | `avx2`, `bmi2`, `fma` | Intel Haswell (2013)+, AMD Zen (2017)+ — Zen 1–3 top out here |
 | `x86_64-v4` | `avx512f`, `avx512bw` | Intel Skylake-X (2017)+, AMD Zen 4 (2022)+ |
+
+`features` is the recorded flag list (as /proc/cpuinfo and nixos-facter name them) for what a
+psABI level cannot state: a kernel tuned for one CPU family (`-march=znver4`) needs flags beyond
+`x86_64-v4`, and [nixkernel](https://git.corbet.ch/corbet-nix/nixkernel) refuses such a build at
+evaluation unless every one of them is recorded here. It is a stated fact like every other field,
+never read from the machine evaluating it.
 
 `microarch` is restricted to exactly these four keys — there is no `aarch64-vN` value to even
 choose by typo, because the catalogue defines none (ARM's own feature-level scheme is a different
@@ -134,7 +141,9 @@ Stated plainly, because the omission is the design:
 - It does **not** read `/proc/cpuinfo`, or verify a declared `microarch` against the CPU it happens
   to be evaluated on. See [`experiments/002`](experiments/README.md) for why that verification
   belongs in a separate consumer, not here.
-- It does **not** select, configure, or build a kernel package.
+- It does **not** select, configure, or build a kernel package. That is
+  [nixkernel](https://git.corbet.ch/corbet-nix/nixkernel), which reads `microarch`, `vendor` and
+  `features` by option value and refuses a kernel level the declared CPU cannot run.
 - It does **not** tune a scheduler, set a `sched_` sysctl, or write to
   `/sys/kernel/debug/sched/features`. `scheduler` is a declared fact about what already runs, never
   a knob that changes it.
@@ -201,7 +210,7 @@ levels."x86_64-v3".requiredFeatures  # [ "avx" "avx2" "bmi1" "bmi2" "f16c" "fma"
 
 | Plane | Output | Contents |
 |---|---|---|
-| NixOS | `nixosModules.nixcpu` / `nixosModules.default` | Shared facts module (`arch`/`microarch`/`cores`/`threads`/`coreTypes`/`scheduler` plus assertions; pure data, no `pkgs`) |
+| NixOS | `nixosModules.nixcpu` / `nixosModules.default` | Shared facts module (`arch`/`microarch`/`features`/`cores`/`threads`/`coreTypes`/`scheduler` plus assertions; pure data, no `pkgs`) |
 | NixOS | `nixosModules.packages` | Capability backend: microcode via the native `hardware.cpu.<vendor>.updateMicrocode` option, diagnostics via nixpkgs |
 | system-manager (Arch) | `systemManagerModules.nixcpu` / `systemManagerModules.default` | The same facts file, unchanged (backend parity is checked) |
 | system-manager (Arch) | `systemManagerModules.packages` | Capability backend: selected pacman package names published to nixarch (e.g. `intel-ucode`, `turbostat`, `msr-tools`) |
@@ -213,7 +222,7 @@ levels."x86_64-v3".requiredFeatures  # [ "avx" "avx2" "bmi1" "bmi2" "f16c" "fma"
 ## Status
 
 Evaluation coverage: `nix flake check --no-build` passes on `x86_64-linux`
-(39 eval assertions forced at evaluation; builds skipped — the only system
+(41 eval assertions forced at evaluation; builds skipped — the only system
 the checks claim). Not yet proven: full `nix flake check` with builds, Infra
 consumer evaluation, and a real `nix-darwin` evaluation behind
 `darwinModules` (see `experiments/001`).

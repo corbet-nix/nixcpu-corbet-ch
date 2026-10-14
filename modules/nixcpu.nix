@@ -164,6 +164,29 @@ in
       '';
     };
 
+    features = mkOption {
+      type = types.nullOr (types.listOf types.str);
+      default = null;
+      example = [
+        "avx2"
+        "avx512f"
+        "fma"
+      ];
+      description = ''
+        The CPU flags this host's processors ALL have, as /proc/cpuinfo names them (`pni` is SSE3,
+        `abm` is LZCNT) -- recorded from the machine, for example by nixos-facter, whose
+        `hardware.cpu[].features` is exactly this list. `null` (the default): not recorded.
+
+        A recorded fact, never a probe: this module still reads nothing from the host it is
+        evaluated on. It carries what `microarch` cannot state. The four psABI levels end at
+        `x86_64-v4`, but a kernel tuned for one CPU family (`-march=znver4`) also needs AVX-512
+        VBMI2/BF16, GFNI, VAES and more, and a consumer that must refuse such a build on a CPU
+        lacking them (nixkernel does, at evaluation) can only check a list someone recorded.
+        Nothing here cross-checks the list against `microarch`: the two are stated separately and a
+        consumer reads whichever it needs.
+      '';
+    };
+
     cores = mkOption {
       type = types.ints.positive;
       example = 16;
@@ -285,10 +308,14 @@ in
       # forced at all. The two `builtins.seq` calls below force `cfg.arch` and `cfg.microarch` to
       # weak head normal form UNCONDITIONALLY, before the short-circuiting `||` ever runs, so an
       # unset `arch` (no default) and an out-of-catalogue `microarch` both surface here regardless
-      # of which branch the comparison itself would have taken.
+      # of which branch the comparison itself would have taken. `features` rides along (deepSeq,
+      # a list of strings is cheap): pure data nobody else reads is otherwise never type-checked,
+      # so a malformed flag list would only surface in whichever consumer first reads it.
       {
         assertion = builtins.seq cfg.arch (
-          builtins.seq cfg.microarch (cfg.arch == "x86_64" || cfg.microarch == null)
+          builtins.seq cfg.microarch (
+            builtins.deepSeq cfg.features (cfg.arch == "x86_64" || cfg.microarch == null)
+          )
         );
         message = ''
           nixcpu.microarch = "${if cfg.microarch == null then "null" else cfg.microarch}" names an

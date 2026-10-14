@@ -30,4 +30,21 @@
     (nixosBuildFails (lib.recursiveUpdate symmetricBase { nixcpu.microarch = "x86_64-v5"; }))
     "expected a microarch level absent from lib.catalogue.microarchLevels to fail the build (a type error, not an assertion), but it succeeded"
   )
+
+  # --- recorded flags: optional, a list of names --------------------------------------------
+  (check "features/recorded-flag-list-builds-fine" (
+    !(nixosBuildFails (
+      lib.recursiveUpdate symmetricBase {
+        nixcpu.microarch = "x86_64-v3";
+        nixcpu.features = [
+          "avx2"
+          "fma"
+        ];
+      }
+    ))
+  ) "a recorded list of /proc/cpuinfo flags should never fail the build")
+
+  (check "features/a-bare-string-fails-by-type" (nixosBuildFails
+    (lib.recursiveUpdate symmetricBase { nixcpu.features = "avx2 fma"; })
+  ) "expected a space-separated string instead of a list to fail the build by type, but it succeeded")
 ]
