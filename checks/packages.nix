@@ -55,6 +55,14 @@
     ]
   ) "system-manager must publish the selected CPU packages to nixarch's pacman reconciler")
 
+  # Controls for the refusals below: each helper accepts a valid configuration, so they do not pass on a typo.
+  (check "packages/nixos-valid-capabilities-build" (
+    !(nixosPackagesBuildFails intelCapabilities)
+  ) "expected a valid package capability set to build on NixOS, but it failed")
+  (check "packages/system-manager-valid-capabilities-evaluate" (
+    !(smPackagesBuildFails intelCapabilities)
+  ) "expected a valid package capability set to evaluate on system-manager, but it failed")
+
   (check "packages/microcode-on-a-virtual-machine-fails-the-build" (nixosPackagesBuildFails (
     lib.recursiveUpdate intelCapabilities {
       nixcpu.execution = "virtual-machine";
