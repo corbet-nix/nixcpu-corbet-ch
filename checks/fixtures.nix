@@ -43,7 +43,7 @@ let
   # the whole system closure.
   nixosBuildFails =
     extraConfig:
-    !(builtins.tryEval (builtins.seq (evalNixos extraConfig).system.build.toplevel true)).success;
+    !(builtins.tryEval (builtins.seq (evalNixos extraConfig).system.build.toplevel.drvPath true)).success;
 
   evalNixosPackages =
     extraConfig:
@@ -65,7 +65,7 @@ let
 
   nixosPackagesBuildFails =
     extraConfig:
-    !(builtins.tryEval (builtins.seq (evalNixosPackages extraConfig).system.build.toplevel true))
+    !(builtins.tryEval (builtins.seq (evalNixosPackages extraConfig).system.build.toplevel.drvPath true))
     .success;
 
   check = name: ok: detail: { inherit name ok detail; };
@@ -196,7 +196,7 @@ let
     ];
   };
 
-  evaluates = cfg: (builtins.tryEval (builtins.seq cfg.config.system.build.toplevel true)).success;
+  evaluates = cfg: (builtins.tryEval (builtins.seq cfg.config.system.build.toplevel.drvPath true)).success;
 in
 {
   inherit
